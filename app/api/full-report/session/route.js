@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import { isAccountUser } from "@/lib/premium-access";
 import {
   createPremiumReportSession,
@@ -38,6 +39,7 @@ async function getCurrentSessionContext(request) {
 }
 
 async function findSavedReportForCurrentSession({ supabase, userId, sessionId }) {
+  if (!supabase || !userId || !sessionId) return null;
   const result = await supabase
     .from("saved_reports")
     .select("id")
@@ -59,7 +61,7 @@ export async function GET(request) {
     if (context.error) return json({ hasSavedReport: false });
 
     const savedReportId = await findSavedReportForCurrentSession({
-      supabase: context.supabase,
+      supabase: createSupabaseAdminClient(),
       userId: context.user.id,
       sessionId: context.premiumSession.payload.sessionId
     });
@@ -84,7 +86,7 @@ export async function POST(request) {
     }
 
     const savedReportId = await findSavedReportForCurrentSession({
-      supabase: context.supabase,
+      supabase: createSupabaseAdminClient(),
       userId: context.user.id,
       sessionId: context.premiumSession.payload.sessionId
     });

@@ -29,6 +29,11 @@ const SECURITY_BOUNDARY_STEPS = Object.freeze([
     args: ["scripts/verify-anonymous-write-grant-v2.mjs"],
   },
   {
+    name: "saved-report-private-snapshot-read-boundary",
+    command: process.execPath,
+    args: ["scripts/verify-saved-report-read-boundary.mjs"],
+  },
+  {
     name: "saved-report-premium-write-boundary",
     command: process.execPath,
     args: ["scripts/verify-sec06-saved-report-boundary.mjs"],

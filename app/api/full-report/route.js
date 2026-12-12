@@ -456,7 +456,7 @@ export async function POST(request) {
     }
 
     const { data: savedReport, error } = await loadSavedPremiumReport({
-      supabase: userSupabase,
+      supabase: createSupabaseAdminClient(),
       userId: user.id,
       savedReportId: String(body.savedReportId)
     });
@@ -507,7 +507,7 @@ export async function POST(request) {
 
   if (isAccountUser(user)) {
     const finalizedLookup = await loadSavedPremiumReportForSession({
-      supabase: userSupabase,
+      supabase: createSupabaseAdminClient(),
       userId: user.id,
       sessionId: premiumSession.payload.sessionId
     });
