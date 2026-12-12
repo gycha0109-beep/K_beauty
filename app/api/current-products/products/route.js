@@ -1,3 +1,4 @@
+import { projectCustomerProductData } from "@/lib/security/customer-product-data.js";
 import { NextResponse } from "next/server";
 import {
   CANONICAL_CURRENT_PRODUCT_CATEGORIES,
@@ -36,6 +37,6 @@ export async function GET(request) {
     success: true,
     fields: ["id", "brand", "name", "category", "product_form", "image_url"],
     categories: CANONICAL_CURRENT_PRODUCT_CATEGORIES,
-    products
+    products: projectCustomerProductData(products)
   });
 }

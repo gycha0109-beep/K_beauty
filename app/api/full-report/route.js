@@ -1,3 +1,4 @@
+import { projectCustomerProductData } from "@/lib/security/customer-product-data.js";
 import { NextResponse } from "next/server";
 import { upsertProfileForUser } from "@/lib/auth/profile-upsert";
 import { buildProductFitGauges } from "@/lib/product-fit-gauges";
@@ -41,7 +42,7 @@ import {
 const FULL_REPORT_RESPONSE_SCHEMA_VERSION = 2;
 
 function sensitiveJsonResponse(body, init = {}) {
-  return NextResponse.json(body, {
+  return NextResponse.json(projectCustomerProductData(body), {
     ...init,
     headers: createNoStoreHeaders(init.headers)
   });

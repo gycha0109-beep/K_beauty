@@ -42,6 +42,20 @@ assert.equal(decode('%E2%82%AC%80%41'),'€%80A');
 const attack='%80'.repeat(200000);
 assert.equal(decode(attack),attack);
 assert.equal(query.parse('path='+attack).path,attack);
+// New URI DoS advisory: the approved DFA replacement uses bounded percent scanning,
+// not repeated whole-string replacement. Check correctness on diverse mixed runs.
+// Its installed source bytes are separately verified against the reviewed manifest.
+const mixedPlain=Array.from({length:16000},(_,i)=>String.fromCodePoint(0x4000+i)+'x').join('');
+const mixedEncoded=encodeURIComponent(mixedPlain)+'%zz';
+assert.equal(decode(mixedEncoded),mixedPlain+'%zz');
+assert.equal(query.parse('value='+mixedEncoded).value,mixedPlain+'%zz');
+// Verify the actual Expo fingerprint consumer resolves the fixed matcher.
+const fingerprintRequire=createRequire(require.resolve('@expo/fingerprint/package.json'));
+const matcher=fingerprintRequire('minimatch');
+assert.equal(fingerprintRequire('minimatch/package.json').version,'11.0.12');
+assert.equal(matcher.minimatch('src/a.js','src/**/*.js'),true);
+assert.equal(new matcher.Minimatch('**/node_modules/**').match('a/node_modules/b/index.js'),true);
+assert.equal(matcher.minimatch('literal[1].js',matcher.escape('literal[1].js')),true);
 const selector=require('postcss-selector-parser');
 const flat=Array.from({length:20000},(_,i)=>'.selector'+i).join(',');
 assert.equal(selector().processSync(flat),flat);
