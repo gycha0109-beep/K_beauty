@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+const source = readFileSync(new URL("../lib/product-source.js", import.meta.url), "utf8");
+const config = source.match(/function getSupabaseConfig\(\) \{[\s\S]*?\n\}/)?.[0];
+assert(config);
+const read = (env, browser = false) => vm.runInNewContext(config + "\ngetSupabaseConfig()", {process:{env}, ...(browser ? {window:{}} : {})});
+const url = "https://example.invalid";
+assert.equal(read({NEXT_PUBLIC_SUPABASE_URL:url,NEXT_PUBLIC_SUPABASE_ANON_KEY:"public"}),null);
+assert.equal(read({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:"sb_publishable_test"}),null);
+assert.equal(read({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:"same",SUPABASE_ANON_KEY:"same"}),null);
+assert.equal(read({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:"server"},true),null);
+assert.equal(read({SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:"server"}).supabaseServerKey,"server");
+assert.equal((source.match(/supabaseConfig\.supabaseServerKey/g)||[]).length,3);
+assert(!source.includes("supabaseConfig.supabaseAnonKey"));
+console.log("server product credential boundary passed");

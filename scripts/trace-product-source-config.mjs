@@ -26,17 +26,17 @@ const PRODUCT_SOURCE_KEYS = [
   {
     keyName: "SUPABASE_ANON_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "read-only Supabase client key fallback for getSupabaseConfig"
+    requiredFor: "legacy public credential; not used for product reads"
   },
   {
     keyName: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "read-only Supabase client key fallback for getSupabaseConfig"
+    requiredFor: "legacy public credential; not used for product reads"
   },
   {
     keyName: "SUPABASE_SERVICE_ROLE_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "not required by getRecommendationProducts read-only product source"
+    requiredFor: "required server credential for getRecommendationProducts product reads"
   }
 ];
 const FILES_INSPECTED = [
@@ -144,26 +144,24 @@ function buildRequiredConfigKeys(envFiles) {
 function resolveMissingConfigReasons({ beforeDotenvPresence, afterDotenvPresence, envFiles }) {
   const reasons = [];
   const processEnvHasUrl = beforeDotenvPresence.SUPABASE_URL || beforeDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const processEnvHasAnon =
-    beforeDotenvPresence.SUPABASE_ANON_KEY || beforeDotenvPresence.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const processEnvHasServerKey = beforeDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
   const effectiveHasUrl = afterDotenvPresence.SUPABASE_URL || afterDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const effectiveHasAnon =
-    afterDotenvPresence.SUPABASE_ANON_KEY || afterDotenvPresence.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const effectiveHasServerKey = afterDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!processEnvHasUrl || !processEnvHasAnon) {
+  if (!processEnvHasUrl || !processEnvHasServerKey) {
     reasons.push("phase23_direct_node_process_env_missing_product_source_config");
   }
 
-  if (!effectiveHasUrl || !effectiveHasAnon) {
+  if (!effectiveHasUrl || !effectiveHasServerKey) {
     reasons.push("read_only_product_source_unavailable_missing_config");
   }
 
   if (
-    (!processEnvHasUrl || !processEnvHasAnon) &&
+    (!processEnvHasUrl || !processEnvHasServerKey) &&
     envFiles.some((file) =>
       file.exists &&
       (file.keys.includes("NEXT_PUBLIC_SUPABASE_URL") || file.keys.includes("SUPABASE_URL")) &&
-      (file.keys.includes("NEXT_PUBLIC_SUPABASE_ANON_KEY") || file.keys.includes("SUPABASE_ANON_KEY"))
+      file.keys.includes("SUPABASE_SERVICE_ROLE_KEY")
     )
   ) {
     reasons.push("env_file_has_required_keys_but_direct_node_script_did_not_load_env_file");
@@ -288,7 +286,7 @@ async function runReadOnlyAvailabilitySmoke() {
       status: "available",
       reason: null,
       queryType: "supabase_read_only_select_products_via_getRecommendationProducts",
-      serviceRoleRequired: false,
+      serviceRoleRequired: true,
       rowsRead: products.length,
       productDataPrinted: false,
       ...summarizeProducts(products, getProductCategorySlot)
@@ -301,7 +299,7 @@ async function runReadOnlyAvailabilitySmoke() {
         : "unexpected_error",
       safeErrorClass: error?.name || "Error",
       queryType: "supabase_read_only_select_products_via_getRecommendationProducts",
-      serviceRoleRequired: false,
+      serviceRoleRequired: true,
       rowsRead: 0,
       productDataPrinted: false,
       rowCount: 0,
@@ -405,7 +403,7 @@ function buildRouteProductSourcePath() {
       "buildSkinMatchDecisionBundle(formInput, { includeCandidateSourceDiagnostics })",
       "getRecommendationProducts()",
       "getSupabaseConfig()",
-      "Supabase anon read-only client",
+      "Supabase server-only product reader",
       "products table select"
     ],
     importantDifference:
@@ -431,8 +429,9 @@ function buildScriptProductSourcePath() {
 
 function buildReadOnlyQueryFeasibility(availabilitySmoke, missingConfigReasons) {
   return {
-    feasibleWithAnonKey: availabilitySmoke.status === "available",
-    serviceRoleRequired: false,
+    feasibleWithAnonKey: false,
+    feasibleWithServerKey: availabilitySmoke.status === "available",
+    serviceRoleRequired: true,
     currentStatus: availabilitySmoke.status,
     currentReason: availabilitySmoke.reason,
     rowsRead: availabilitySmoke.rowsRead,
@@ -462,9 +461,9 @@ function buildRecommendedSourceStrategy(availabilitySmoke, localFixtureFeasibili
 
   if (availabilitySmoke.reason === "missing_config") {
     return {
-      recommendation: "provide_read_only_supabase_url_and_anon_key_to_direct_node_scripts_or_load_env_file_before_phase25",
+      recommendation: "provide_server_supabase_config_to_trusted_direct_node_scripts",
       rationale:
-        "The product source does not require service role credentials, but direct Node scripts need URL and anon key in process.env."
+        "The product source requires a server credential; trusted direct Node scripts need URL and SUPABASE_SERVICE_ROLE_KEY in process.env."
     };
   }
 
@@ -534,7 +533,7 @@ ${artifact.missingConfigReasons.map((item) => `- ${item}`).join("\n") || "- none
 
 ## Product Source Entrypoint
 
-The current product source entrypoint is \`getRecommendationProducts()\` in \`lib/product-source.js\`. It reads Supabase \`products\` through an anon read-only client when URL and anon key config are present.
+The current product source entrypoint is \`getRecommendationProducts()\` in \`lib/product-source.js\`. It reads Supabase \`products\` through a server-only reader when URL and server credential config are present.
 
 ## Route vs Script Difference
 
@@ -550,7 +549,7 @@ The route runs under Next.js environment loading, but direct Node scripts only s
 
 ## Phase 25 Return Point
 
-If read-only scorer-compatible rows are available, rerun pure engine replay in Phase 25 with the existing product source. If not, provide URL and anon key config to the direct Node environment or add an approved read-only env loading path before replay.
+If read-only scorer-compatible rows are available, rerun pure engine replay in Phase 25 with the existing product source. If not, provide URL and server credential config to the trusted direct Node environment or add an approved read-only env loading path before replay.
 `;
 }
 
