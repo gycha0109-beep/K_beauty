@@ -24,19 +24,19 @@ const PRODUCT_SOURCE_KEYS = [
     requiredFor: "product source URL fallback for getSupabaseConfig"
   },
   {
-    keyName: "SUPABASE_ANON_KEY",
+    keyName: "SUPABASE_SECRET_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "read-only Supabase client key fallback for getSupabaseConfig"
+    requiredFor: "preferred server-only product source credential"
   },
   {
     keyName: "NEXT_PUBLIC_SUPABASE_ANON_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "read-only Supabase client key fallback for getSupabaseConfig"
+    requiredFor: "public auth credential; not accepted for private product reads"
   },
   {
     keyName: "SUPABASE_SERVICE_ROLE_KEY",
     sourceFile: "lib/product-source.js",
-    requiredFor: "not required by getRecommendationProducts read-only product source"
+    requiredFor: "legacy server credential fallback for product reads"
   }
 ];
 const FILES_INSPECTED = [
@@ -144,26 +144,26 @@ function buildRequiredConfigKeys(envFiles) {
 function resolveMissingConfigReasons({ beforeDotenvPresence, afterDotenvPresence, envFiles }) {
   const reasons = [];
   const processEnvHasUrl = beforeDotenvPresence.SUPABASE_URL || beforeDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const processEnvHasAnon =
-    beforeDotenvPresence.SUPABASE_ANON_KEY || beforeDotenvPresence.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const processEnvHasServerKey =
+    beforeDotenvPresence.SUPABASE_SECRET_KEY || beforeDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
   const effectiveHasUrl = afterDotenvPresence.SUPABASE_URL || afterDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const effectiveHasAnon =
-    afterDotenvPresence.SUPABASE_ANON_KEY || afterDotenvPresence.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const effectiveHasServerKey =
+    afterDotenvPresence.SUPABASE_SECRET_KEY || afterDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!processEnvHasUrl || !processEnvHasAnon) {
+  if (!processEnvHasUrl || !processEnvHasServerKey) {
     reasons.push("phase23_direct_node_process_env_missing_product_source_config");
   }
 
-  if (!effectiveHasUrl || !effectiveHasAnon) {
+  if (!effectiveHasUrl || !effectiveHasServerKey) {
     reasons.push("read_only_product_source_unavailable_missing_config");
   }
 
   if (
-    (!processEnvHasUrl || !processEnvHasAnon) &&
+    (!processEnvHasUrl || !processEnvHasServerKey) &&
     envFiles.some((file) =>
       file.exists &&
       (file.keys.includes("NEXT_PUBLIC_SUPABASE_URL") || file.keys.includes("SUPABASE_URL")) &&
-      (file.keys.includes("NEXT_PUBLIC_SUPABASE_ANON_KEY") || file.keys.includes("SUPABASE_ANON_KEY"))
+      (file.keys.includes("SUPABASE_SECRET_KEY") || file.keys.includes("SUPABASE_SERVICE_ROLE_KEY"))
     )
   ) {
     reasons.push("env_file_has_required_keys_but_direct_node_script_did_not_load_env_file");
@@ -288,7 +288,7 @@ async function runReadOnlyAvailabilitySmoke() {
       status: "available",
       reason: null,
       queryType: "supabase_read_only_select_products_via_getRecommendationProducts",
-      serviceRoleRequired: false,
+      serviceRoleRequired: true,
       rowsRead: products.length,
       productDataPrinted: false,
       ...summarizeProducts(products, getProductCategorySlot)
@@ -301,7 +301,7 @@ async function runReadOnlyAvailabilitySmoke() {
         : "unexpected_error",
       safeErrorClass: error?.name || "Error",
       queryType: "supabase_read_only_select_products_via_getRecommendationProducts",
-      serviceRoleRequired: false,
+      serviceRoleRequired: true,
       rowsRead: 0,
       productDataPrinted: false,
       rowCount: 0,
@@ -405,7 +405,7 @@ function buildRouteProductSourcePath() {
       "buildSkinMatchDecisionBundle(formInput, { includeCandidateSourceDiagnostics })",
       "getRecommendationProducts()",
       "getSupabaseConfig()",
-      "Supabase anon read-only client",
+      "Supabase server-only read client",
       "products table select"
     ],
     importantDifference:
@@ -431,8 +431,9 @@ function buildScriptProductSourcePath() {
 
 function buildReadOnlyQueryFeasibility(availabilitySmoke, missingConfigReasons) {
   return {
-    feasibleWithAnonKey: availabilitySmoke.status === "available",
-    serviceRoleRequired: false,
+    feasibleWithAnonKey: false,
+    feasibleWithServerCredential: availabilitySmoke.status === "available",
+    serviceRoleRequired: true,
     currentStatus: availabilitySmoke.status,
     currentReason: availabilitySmoke.reason,
     rowsRead: availabilitySmoke.rowsRead,
@@ -462,9 +463,9 @@ function buildRecommendedSourceStrategy(availabilitySmoke, localFixtureFeasibili
 
   if (availabilitySmoke.reason === "missing_config") {
     return {
-      recommendation: "provide_read_only_supabase_url_and_anon_key_to_direct_node_scripts_or_load_env_file_before_phase25",
+      recommendation: "provide_server_only_product_source_credentials_to_direct_node_scripts",
       rationale:
-        "The product source does not require service role credentials, but direct Node scripts need URL and anon key in process.env."
+        "The product source requires a secret or legacy service-role credential in the server environment."
     };
   }
 
@@ -493,9 +494,9 @@ function buildConfigPresenceSnapshot(label, presence) {
     hasUrl:
       Boolean(presence.SUPABASE_URL) ||
       Boolean(presence.NEXT_PUBLIC_SUPABASE_URL),
-    hasAnonKey:
-      Boolean(presence.SUPABASE_ANON_KEY) ||
-      Boolean(presence.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    hasServerKey:
+      Boolean(presence.SUPABASE_SECRET_KEY) ||
+      Boolean(presence.SUPABASE_SERVICE_ROLE_KEY),
     hasServiceRoleKey: Boolean(presence.SUPABASE_SERVICE_ROLE_KEY),
     keyPresence: presence,
     valuesPrinted: false
@@ -534,7 +535,7 @@ ${artifact.missingConfigReasons.map((item) => `- ${item}`).join("\n") || "- none
 
 ## Product Source Entrypoint
 
-The current product source entrypoint is \`getRecommendationProducts()\` in \`lib/product-source.js\`. It reads Supabase \`products\` through an anon read-only client when URL and anon key config are present.
+The current product source entrypoint is \`getRecommendationProducts()\` in \`lib/product-source.js\`. It reads Supabase \`products\` through a server-only client when URL and a secret or legacy service-role credential are present.
 
 ## Route vs Script Difference
 
@@ -550,7 +551,7 @@ The route runs under Next.js environment loading, but direct Node scripts only s
 
 ## Phase 25 Return Point
 
-If read-only scorer-compatible rows are available, rerun pure engine replay in Phase 25 with the existing product source. If not, provide URL and anon key config to the direct Node environment or add an approved read-only env loading path before replay.
+If read-only scorer-compatible rows are available, rerun pure engine replay in Phase 25 with the existing product source. If not, provide URL and server credential config to the direct Node environment or add an approved read-only env loading path before replay.
 `;
 }
 

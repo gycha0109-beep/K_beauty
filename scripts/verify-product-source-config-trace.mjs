@@ -122,7 +122,7 @@ function assertReadOnlySmokeShape(artifact) {
   const smoke = artifact.readOnlyAvailabilitySmoke;
   assert(smoke && typeof smoke === "object", "readOnlyAvailabilitySmoke should exist");
   assert(["available", "unavailable"].includes(smoke.status), "invalid smoke status");
-  assert.equal(smoke.serviceRoleRequired, false, "read-only product source should not require service role");
+  assert.equal(smoke.serviceRoleRequired, true, "private product reads require server credentials");
   assert.equal(smoke.productDataPrinted, false, "product row data should not be printed");
 
   if (smoke.status === "available") {
