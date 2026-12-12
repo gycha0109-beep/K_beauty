@@ -9,6 +9,16 @@ const STEP_TIMEOUT_MS = 180_000;
 
 const SECURITY_BOUNDARY_STEPS = Object.freeze([
   {
+    name: "server-product-read-credential-boundary",
+    command: process.execPath,
+    args: ["scripts/verify-server-product-read-boundary.mjs"],
+  },
+  {
+    name: "customer-product-data-presentation-boundary",
+    command: process.execPath,
+    args: ["scripts/verify-customer-product-data-boundary.mjs"],
+  },
+  {
     name: "analysis-rls-boundary",
     command: process.execPath,
     args: ["scripts/verify-analysis-rls-contract.mjs"],
