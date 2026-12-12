@@ -20,6 +20,16 @@ function audit(cwd,args){
   assert.ok(!report.error&&report.metadata?.vulnerabilities,'audit service failed');
   return {exitCode:result.status,report};
 }
+// Print only package remediation metadata, never registry credentials or raw environment.
+function remediationSummary(report) {
+  return Object.entries(report.vulnerabilities || {}).map(([name, item]) => ({
+    name, severity:item.severity, range:item.range,
+    fixAvailable:typeof item.fixAvailable === 'object' && item.fixAvailable !== null
+      ? {name:item.fixAvailable.name,version:item.fixAvailable.version,isSemVerMajor:item.fixAvailable.isSemVerMajor}
+      : item.fixAvailable === true,
+    advisories:(item.via || []).filter(x=>typeof x==='object').map(x=>({name:x.name,severity:x.severity,url:x.url,range:x.range}))
+  })).sort((a,b)=>a.name.localeCompare(b.name));
+}
 const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'bejewely-advisory-identity-'));
 try{
   const identityLock=structuredClone(lock),identityManifest=JSON.parse(fs.readFileSync('package.json'));
@@ -48,12 +58,14 @@ try{
     const leaves=Object.values(originalIdentity.report.vulnerabilities||{}).flatMap(v=>v.via.filter(x=>typeof x==='object'));
     const uncovered=leaves.filter(a=>!covered.has(a.url.split('/').pop()));
     reports[scope]={installed,originalIdentity,uncovered,contentRemediation:'VERIFIED',namespaceChangeIsRemediation:false};
+    if(scope==='production') console.log('SUPPLY_CHAIN_PACKAGE_REMEDIATION='+JSON.stringify({installed:remediationSummary(installed.report),original:remediationSummary(originalIdentity.report)}));
     console.log('SUPPLY_CHAIN_AUDIT_'+scope.toUpperCase()+'='+JSON.stringify(installed.report.metadata.vulnerabilities));
     console.log('SUPPLY_CHAIN_ORIGINAL_IDENTITY_'+scope.toUpperCase()+'='+JSON.stringify({status:originalIdentity.exitCode===0?'PASS':'FAIL',counts:originalIdentity.report.metadata.vulnerabilities,advisories:[...new Set(leaves.map(a=>a.url))]}));
   }
   reports.crawler={};
   for(const [scope,args]of [['all',[]],['production',['--omit=dev']]]){
     reports.crawler[scope]=audit(path.join(root,'crawler'),args);
+    if(scope==='production') console.log('SUPPLY_CHAIN_CRAWLER_REMEDIATION='+JSON.stringify(remediationSummary(reports.crawler[scope].report)));
     console.log('SUPPLY_CHAIN_CRAWLER_'+scope.toUpperCase()+'='+JSON.stringify(reports.crawler[scope].report.metadata.vulnerabilities));
   }
   fs.mkdirSync('tmp',{recursive:true});fs.writeFileSync('tmp/supply-chain-audit.json',JSON.stringify(reports,null,2)+'\n');

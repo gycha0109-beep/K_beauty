@@ -34,6 +34,11 @@ const PRODUCT_SOURCE_KEYS = [
     requiredFor: "legacy public credential; not used for product reads"
   },
   {
+    keyName: "SUPABASE_SECRET_KEY",
+    sourceFile: "lib/product-source-server-config.js",
+    requiredFor: "preferred server-only product credential"
+  },
+  {
     keyName: "SUPABASE_SERVICE_ROLE_KEY",
     sourceFile: "lib/product-source.js",
     requiredFor: "required server credential for getRecommendationProducts product reads"
@@ -144,9 +149,9 @@ function buildRequiredConfigKeys(envFiles) {
 function resolveMissingConfigReasons({ beforeDotenvPresence, afterDotenvPresence, envFiles }) {
   const reasons = [];
   const processEnvHasUrl = beforeDotenvPresence.SUPABASE_URL || beforeDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const processEnvHasServerKey = beforeDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
+  const processEnvHasServerKey = beforeDotenvPresence.SUPABASE_SECRET_KEY || beforeDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
   const effectiveHasUrl = afterDotenvPresence.SUPABASE_URL || afterDotenvPresence.NEXT_PUBLIC_SUPABASE_URL;
-  const effectiveHasServerKey = afterDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
+  const effectiveHasServerKey = afterDotenvPresence.SUPABASE_SECRET_KEY || afterDotenvPresence.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!processEnvHasUrl || !processEnvHasServerKey) {
     reasons.push("phase23_direct_node_process_env_missing_product_source_config");
@@ -161,7 +166,7 @@ function resolveMissingConfigReasons({ beforeDotenvPresence, afterDotenvPresence
     envFiles.some((file) =>
       file.exists &&
       (file.keys.includes("NEXT_PUBLIC_SUPABASE_URL") || file.keys.includes("SUPABASE_URL")) &&
-      file.keys.includes("SUPABASE_SERVICE_ROLE_KEY")
+      (file.keys.includes("SUPABASE_SECRET_KEY") || file.keys.includes("SUPABASE_SERVICE_ROLE_KEY"))
     )
   ) {
     reasons.push("env_file_has_required_keys_but_direct_node_script_did_not_load_env_file");
@@ -463,7 +468,7 @@ function buildRecommendedSourceStrategy(availabilitySmoke, localFixtureFeasibili
     return {
       recommendation: "provide_server_supabase_config_to_trusted_direct_node_scripts",
       rationale:
-        "The product source requires a server credential; trusted direct Node scripts need URL and SUPABASE_SERVICE_ROLE_KEY in process.env."
+        "The product source requires a server credential; trusted direct Node scripts need URL and a server secret or legacy service-role credential in process.env."
     };
   }
 
