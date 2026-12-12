@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { createSupabaseAdminClient } from "@/lib/supabase-admin";
+import { projectCustomerProductData } from "@/lib/security/customer-product-data.js";
 import { isAccountUser } from "@/lib/premium-access";
 import { resolvePremiumRouteContext } from "@/lib/premium-route-context";
 import { getFaceLabObservationAnalysis } from "@/lib/face-lab-analysis-bundle";
@@ -19,7 +21,7 @@ import {
 const SAVED_FACE_LAB_V2_VERSION = "face-lab-saved-v2";
 
 function json(body, init = {}) {
-  return NextResponse.json(body, {
+  return NextResponse.json(projectCustomerProductData(body), {
     ...init,
     headers: createNoStoreHeaders(init.headers)
   });
@@ -136,8 +138,9 @@ export async function GET(request) {
     return json({ success: false, error: "saved_report_id_required" }, { status: 400 });
   }
 
+  const reportStore = createSupabaseAdminClient();
   const { data, error } = await resolveOwnedSavedReport({
-    supabase,
+    supabase: reportStore,
     userId: user.id,
     savedReportId
   });
@@ -194,8 +197,9 @@ export async function POST(request) {
     return json({ success: false, error: "expected_revision_required" }, { status: 400 });
   }
 
+  const reportStore = createSupabaseAdminClient();
   const { data, error } = await resolveOwnedSavedReport({
-    supabase,
+    supabase: reportStore,
     userId: user.id,
     savedReportId
   });
@@ -266,7 +270,7 @@ export async function POST(request) {
   };
 
   const nextRevision = expectedRevision + 1;
-  const { data: updated, error: updateError } = await supabase
+  const { data: updated, error: updateError } = await reportStore
     .from("saved_reports")
     .update({
       face_lab: persisted,
@@ -292,7 +296,7 @@ export async function POST(request) {
 
   if (!updated) {
     const { data: current, error: currentError } = await resolveOwnedSavedReport({
-      supabase,
+      supabase: reportStore,
       userId: user.id,
       savedReportId
     });
