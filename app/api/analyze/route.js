@@ -1,3 +1,4 @@
+import { projectCustomerProductData } from "@/lib/security/customer-product-data.js";
 import { NextResponse } from "next/server";
 import { buildFallbackPhotoAnalysis } from "@/lib/photo-evidence";
 import { projectSkinObservation } from "@/lib/skin-observation-projector";
@@ -1707,7 +1708,7 @@ export async function POST(request) {
           : {})
       })
     );
-    const response = sensitiveJsonResponse(responsePayload);
+    const response = sensitiveJsonResponse(projectCustomerProductData(responsePayload));
 
     if (premiumSessionToken) {
       response.cookies.set(
