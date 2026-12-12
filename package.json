@@ -138,7 +138,7 @@
     "dotenv": "^17.4.2",
     "framer-motion": "^12.38.0",
     "html-to-image": "^1.11.13",
-    "next": "15.5.28",
+    "next": "15.5.29",
     "node-forge": "npm:@gycha0109-beep/node-forge@1.4.0",
     "postgres": "3.4.9",
     "react": "^19.0.0",
