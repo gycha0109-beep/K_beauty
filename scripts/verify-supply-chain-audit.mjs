@@ -68,6 +68,12 @@ try{
     if(scope==='production') console.log('SUPPLY_CHAIN_CRAWLER_REMEDIATION='+JSON.stringify(remediationSummary(reports.crawler[scope].report)));
     console.log('SUPPLY_CHAIN_CRAWLER_'+scope.toUpperCase()+'='+JSON.stringify(reports.crawler[scope].report.metadata.vulnerabilities));
   }
+  // Read-only registry metadata for reviewed remediation candidates; audit gates below stay mandatory.
+  for(const spec of ['cross-spawn@7.1.1','ws@8.23.0','terser@5.51.3','glob@14.0.8','minimatch@11.0.10','zod@4.6.6','node-forge@1.4.4','decode-uri-component@0.5.1']){
+    const result=spawnSync(process.execPath,[cli,'view',spec,'version','dist.integrity','dist.tarball','dependencies','engines','peerDependencies','peerDependenciesMeta','bin','--json','--registry=https://registry.npmjs.org/'],{cwd:root,encoding:'utf8',timeout:20000,maxBuffer:1000000});
+    if(result.status!==0||result.error){console.log('SECURITY_REGISTRY_CANDIDATE='+JSON.stringify({spec,status:'unavailable'}));continue;}
+    try{const metadata=JSON.parse(result.stdout);console.log('SECURITY_REGISTRY_CANDIDATE='+JSON.stringify({spec,status:'available',metadata}));}catch{console.log('SECURITY_REGISTRY_CANDIDATE='+JSON.stringify({spec,status:'invalid_response'}));}
+  }
   fs.mkdirSync('tmp',{recursive:true});fs.writeFileSync('tmp/supply-chain-audit.json',JSON.stringify(reports,null,2)+'\n');
   for(const scope of ['all','production']){
     const r=reports[scope];

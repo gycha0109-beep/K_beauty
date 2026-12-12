@@ -60,7 +60,7 @@ function census(directory){
 census(path.join(root,'node_modules'));
 for(const [p,e] of Object.entries(lock.packages))if(p&&!p.includes('node_modules')&&!e.link)census(path.join(root,p,'node_modules'));
 assert.deepEqual(actual.sort(),verified.map(v=>v.path).sort(),'unverified nested/aliased vulnerable package');
-for(const [name,version] of [['next','15.5.28'],['uuid','11.1.1'],['postcss-selector-parser','7.1.6']]){
+for(const [name,version] of [['next','15.5.29'],['uuid','11.1.1'],['postcss-selector-parser','7.1.6']]){
   for(const [p,entry] of Object.entries(lock.packages))if(p.endsWith('node_modules/'+name))assert.equal(entry.version,version,'old official package remains: '+p);
 }
 const behavior=spawnSync(process.execPath,[path.join(root,'scripts/security/verify-product-security-behavior.mjs')],{cwd:root,encoding:'utf8',timeout:20000,maxBuffer:100000});
