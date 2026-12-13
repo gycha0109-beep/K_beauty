@@ -1,3 +1,4 @@
+import "./verify-face-lab-v2-catalog-status-presentation.mjs";
 import assert from "node:assert/strict";
 // Browser-only ROI preview regression: validates masked rendering source contract.
 import "./verify-face-lab-roi-public-research-route.mjs";
