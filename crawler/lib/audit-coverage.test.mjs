@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditCoverage} from './audit-coverage.mjs';
+const row=(label,count)=>({label,count});
+const input={review_count:100,positive:[row('수분있는',30),row('자극없는',20)],negative:[row('가려운',5)]};
+test('unknown directions widen bounds monotonically',()=>{for(const p of Object.values(auditCoverage(input))){for(let i=1;i<p.scenarios.length;i++){assert.ok(p.scenarios[i].low<=p.scenarios[i-1].low);assert.ok(p.scenarios[i].high>=p.scenarios[i-1].high);}assert.ok(p.scenarios.every(s=>s.low>=0&&s.high<=100&&s.low<=s.high));}});
+test('generic comfort cannot clear missing eye sting',()=>assert.equal(auditCoverage(input).sensitive.critical_axis_missing,true));
+test('one-direction eye sting is not sufficient',()=>assert.equal(auditCoverage({...input,positive:[...input.positive,row('눈통증없는',10)]}).sensitive.critical_axis_missing,true));
+test('both directions resolve the evidence gap, not eligibility',()=>{const p=auditCoverage({...input,positive:[...input.positive,row('눈통증없는',10)],negative:[...input.negative,row('눈통증있는',1)]}).sensitive;assert.equal(p.critical_axis_missing,false);assert.equal(p.production_eligible,false);});
+test('both-direction axes do not change with hidden-count assumptions',()=>{const p=auditCoverage({review_count:100,positive:[row('수분있는',30),row('자극없는',20),row('가벼운',10)],negative:[row('건조한',3),row('가려운',5),row('유분있는',2)]}).dry;assert.ok(p.scenarios.every(s=>s.low===s.high&&s.low===p.scenarios[0].low));});
+test('invalid counts fail closed',()=>assert.throws(()=>auditCoverage({...input,negative:[row('가려운',101)]})));

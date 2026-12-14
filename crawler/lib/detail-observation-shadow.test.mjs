@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeCapacity, normalizeRatingDistribution, prepareDetailObservation, compareProductIdentity, observeTopic } from "./detail-observation-shadow.mjs";
+// Synthetic contract fixtures, not a captured site payload or a production record.
+const base = { product_id: 100, encrypted_product_id:"opaque-a", goods_id: 1, capacity_text:"30ml+30ml+30ml", price:27000, rating_distribution:[1,2,3,4,10],rating_population:20,positive_topics:[{label:"light",is_positive:true,review_count:4,score:1.2}],negative_topics:[{label:"light",is_positive:false,review_count:1,score:0.4}] };
+test("single and bundle share product identity, not offer identity",()=>{const a=prepareDetailObservation(base),b=prepareDetailObservation({...base,goods_id:2,capacity_text:"30ml",price:13000});assert.equal(compareProductIdentity(a,b),"same_source_product");assert.notEqual(a.offer.source_goods_id,b.offer.source_goods_id);assert.equal(a.offer.capacity.total,90);assert.equal(a.offer.price_per_unit,300)});
+test("distinct source products never merge by similarity",()=>assert.equal(compareProductIdentity(prepareDetailObservation(base),prepareDetailObservation({...base,product_id:101,encrypted_product_id:"opaque-b"})),"distinct_source_product"));
+test("opaque and numeric identity conflict is flagged",()=>assert.equal(compareProductIdentity(prepareDetailObservation(base),prepareDetailObservation({...base,encrypted_product_id:"opaque-b"})),"identity_conflict"));
+test("mass bundles and mixed sizes",()=>{assert.equal(normalizeCapacity("25g*3").total,75);assert.equal(normalizeCapacity("30g+12g*2").total,54);assert.equal(normalizeCapacity("30ml×3").units,3)});
+test("mixed units not combined",()=>assert.equal(normalizeCapacity("30ml+12g").total,null));
+test("unspecified and promotional capacity not inferred",()=>{for(const v of ["see detail","1+1","30ml*0","35ml 4 items",""])assert.equal(normalizeCapacity(v).state,"unknown")});
+test("invalid capacity gives no unit price",()=>assert.equal(prepareDetailObservation({...base,capacity_text:"see detail"}).offer.price_per_unit,null));
+test("rating sum matches observed population",()=>assert.deepEqual(normalizeRatingDistribution([5,18,175,684,1978],2860),{state:"observed",counts:[5,18,175,684,1978],total:2860}));
+test("mismatch not silently accepted",()=>assert.equal(normalizeRatingDistribution([1,2,3,4,5],30).state,"population_mismatch"));
+test("missing distribution differs from confirmed zero",()=>{assert.equal(normalizeRatingDistribution(null,0).state,"unknown");assert.equal(normalizeRatingDistribution([0,0,0,0,0],0).state,"observed")});
+test("invalid ratings rejected",()=>{for(const a of [[1,2],[-1,0,0,0,0],[1.5,0,0,0,0],["1",0,0,0,0]])assert.throws(()=>normalizeRatingDistribution(a,1))});
+test("same label can have opposite polarity",()=>{const a=prepareDetailObservation(base);assert.equal(observeTopic(a,"light",true).review_count,4);assert.equal(observeTopic(a,"light",false).review_count,1)});
+test("absent topics stay unknown even with empty negative list",()=>{const a=prepareDetailObservation({...base,negative_topics:[]});assert.deepEqual(observeTopic(a,"sting",false),{state:"not_observed",review_count:null})});
+test("missing list is not an empty list",()=>assert.throws(()=>prepareDetailObservation({...base,negative_topics:undefined}),/invalid_topic_list/));
+test("wrong polarity rejected",()=>assert.throws(()=>prepareDetailObservation({...base,positive_topics:base.negative_topics}),/topic_polarity_conflict/));
+test("over-limit and duplicates rejected",()=>{assert.throws(()=>prepareDetailObservation({...base,positive_topics:Array(8).fill(base.positive_topics[0])}),/invalid_topic_list/);assert.throws(()=>prepareDetailObservation({...base,positive_topics:Array(2).fill(base.positive_topics[0])}),/duplicate_topic_label/)});
+test("no goods is a legitimate absence, not a fake offer",()=>{assert.equal(prepareDetailObservation({...base,goods_id:null,capacity_text:null,price:null}).offer,null);assert.throws(()=>prepareDetailObservation({...base,goods_id:null}),/offer_without_identity/)});
+test("input not mutated",()=>{const copy=structuredClone(base);prepareDetailObservation(base);assert.deepEqual(base,copy)});

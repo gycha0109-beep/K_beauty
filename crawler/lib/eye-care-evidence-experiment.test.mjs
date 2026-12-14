@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {evaluateEyeCareEvidence as evaluate} from './eye-care-evidence-experiment.mjs';
+const r=(label,count)=>({label,count});
+const run=(positive=[],negative=[],review_count=100)=>evaluate({positive,negative,review_count});
+test('missing evidence is unknown, never safe',()=>{const x=run();assert.equal(x.axes.eye_sting.index,null);assert.equal(x.axes.eye_sting.negative_mentions,null);assert.equal(x.profiles.sensitive.index,null);assert.equal(x.production_eligible,false)});
+test('generic comfort does not establish eye sting',()=>assert.equal(run([r('자극없는',20)]).axes.eye_sting.index,null));
+test('one-sided evidence stays partial',()=>{const a=run([r('눈통증없는',20)]).axes.eye_sting;assert.equal(a.coverage,'one_direction');assert.equal(a.negative_mentions,null)});
+test('negative signal reduces index',()=>assert.ok(run([r('자극없는',20)],[r('가려운',10)]).axes.comfort.index<run([r('자극없는',20)]).axes.comfort.index));
+test('overlapping mentions are not summed',()=>assert.equal(run([r('자극없는',30),r('따갑지않은',25)]).axes.comfort.positive_mentions,30));
+test('wrinkle and elasticity are separate',()=>{const x=run([r('주름없어지는',30)],[r('탄력안생기는',4)]);assert.equal(x.axes.wrinkles.positive_mentions,30);assert.equal(x.axes.elasticity.negative_mentions,4)});
+test('application and pilling are separate',()=>{const x=run([r('잘발리는',30)],[r('밀림있는',10)]);assert.ok(x.axes.application.index>50);assert.ok(x.axes.pilling.index<50)});
+test('unsupported concerns remain unknown',()=>{const x=run([r('다크서클',10)]);for(const k of ['dark_circles','puffiness','milia'])assert.equal(x.axes[k].index,null)});
+test('sample size smoothing',()=>assert.ok(run([r('수분있는',10)],[],20).axes.hydration.index>run([r('수분있는',10)],[],1000).axes.hydration.index));
+test('invalid counts and duplicate labels rejected',()=>{assert.throws(()=>run([r('수분있는',101)]));assert.throws(()=>run([r('수분있는',4),r('수분있는',5)]));assert.throws(()=>run([],[],0))});
+test('minimum profile coverage',()=>{assert.equal(run([r('잘발리는',10)]).profiles.makeup.index,null);assert.equal(run([r('수분있는',10)]).profiles.dry.coverage_percent,65)});
+test('bounded index; never production eligible',()=>{const x=run([],[r('가려운',100)]);assert.ok(x.axes.comfort.index>=0);assert.equal(x.production_eligible,false)});
