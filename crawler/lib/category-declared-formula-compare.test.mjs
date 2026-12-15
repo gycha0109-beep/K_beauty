@@ -28,3 +28,12 @@ test('official source rejects unusual digests, dates and unverifiable publisher'
   assert.equal(compare({...official,source:s},[row(null,list)]).status,'official_declaration_unverified');
  }
 });
+
+test('a valid thousands separator in a concentration does not change declared ingredient identity',()=>{
+ const publicList={source:{kind:'manufacturer',documentHash:'d'.repeat(64),checkedOn:'2026-12-15'},complete:true,ingredients:['파파인(1,923ppm)']};
+ const comparison=compare(publicList,[{list_status:'ok',sub_product_id:null,count:1,items:[{korean:'파파인'}]}]);
+ assert.equal(comparison.status,'single_ordered_match_binding_unverified');
+ assert.equal(comparison.exactMarketedFormulaVerified,false);
+ assert.equal(comparison.score,null);
+ assert.equal(compare({...publicList,ingredients:['파파인(1,92ppm)']},[{list_status:'ok',count:1,items:[{korean:'파파인'}]}]).status,'ingredient_mismatch_review');
+});

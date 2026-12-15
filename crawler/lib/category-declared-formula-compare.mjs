@@ -2,7 +2,7 @@
 // is not proof of concentration, market, lot, variant, or tolerance.
 const norm=s=>typeof s==='string'?s.normalize('NFKC').toLowerCase()
   .replace(/\s*\(구명칭\)\s*$/u,'')
-  .replace(/\s*\(\d+(?:\.\d+)?\s*(?:ppm|ppb|%)\)\s*$/iu,'')
+  .replace(/\s*\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:ppm|ppb|%)\)\s*$/iu,'')
   .replace(/\s+/gu,''):'';
 const tokens=s=>new Set(String(s??'').split(/,\s+(?=\S)/u).map(norm).filter(Boolean));
 function officialSource(s){
