@@ -24,3 +24,22 @@ test('local verified wrapping label can permit two removal methods without cross
   assert.equal(compareOvernightApplication(film,req('overnight_rinse','US')).productionEligible,false)
   assert.equal(compareOvernightApplication({...film,plans:['overnight_remove_sheet']},req('overnight_rinse','US')).status,'held')
 })
+
+test('the KR wrapping label separates peel-then-wash from peel alone and requires drying',()=>{
+  const film={...label('formed_film',['overnight_peel_then_light_wash','overnight_rinse']),
+    excludedAreas:['eye_area','nose','lip'],requiresDryBeforeSleep:true}
+  assert.equal(compareOvernightApplication(film,req('overnight_peel_then_light_wash')).status,'label_use_matches')
+  assert.equal(compareOvernightApplication(film,req('overnight_rinse')).status,'label_use_matches')
+  assert.equal(compareOvernightApplication(film,req('overnight_peel')).status,'held')
+  assert.equal(compareOvernightApplication(film,{...req('overnight_rinse'),dryBeforeSleep:false}).reason,'label_requires_drying_before_sleep')
+  for(const area of film.excludedAreas)
+    assert.equal(compareOvernightApplication(film,{...req('overnight_rinse'),area}).reason,'area_explicitly_excluded_by_label')
+  assert.equal(compareOvernightApplication({...film,excludedAreas:['invented-area']},req('overnight_rinse')).status,'held')
+})
+
+test('time to initial adhesion is not a removal time; visual completion is its own protocol',()=>{
+  const sheet=label('preformed_sheet',['remove_sheet_when_transparent'])
+  assert.equal(compareOvernightApplication(sheet,req('remove_sheet_when_transparent')).status,'label_use_matches')
+  assert.equal(compareOvernightApplication(sheet,req('timed_remove_sheet')).status,'held')
+  assert.equal(compareOvernightApplication(sheet,req('overnight_remove_sheet')).status,'held')
+})
