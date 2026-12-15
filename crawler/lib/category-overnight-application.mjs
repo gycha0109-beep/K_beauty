@@ -27,6 +27,8 @@ export function compareOvernightApplication(label,request){
   if(area!=='face')return result('held','non_face_application_not_established')
   if(label.requiresDryBeforeSleep===true&&request.dryBeforeSleep===false)
     return result('outside_labeled_protocol','label_requires_drying_before_sleep')
+  if(label.requiresDryBeforeSleep===true&&request.dryBeforeSleep==null&&label.plans.includes(request.plan))
+    return result('held','drying_before_sleep_unconfirmed')
   if(label.plans.includes(request.plan))return result('label_use_matches','timing_and_removal_only_not_efficacy_or_tolerance')
   if(!format[label.format].includes(request.plan))return result('outside_labeled_protocol','application_requires_different_physical_format')
   return result('held','requested_duration_or_end_step_unverified')
