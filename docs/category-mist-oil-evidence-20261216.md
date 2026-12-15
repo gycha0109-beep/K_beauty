@@ -1,0 +1,10 @@
+# Domestic mist and face oil | 2026-12-16 | shadow review
+
+| Public declaration | Actual candidate | Verification limits |
+|---|---|---|
+| [AESTURA cream mist, Korea 120 mL, ARITAUM disclosure](https://www.aritaum.com/shop/pr/productView/P0000000000000058360.do?i_sMobileCheck=N) | One usable base declaration, 16 of 16 names in order | The statutory directions only describe dry, delicate skin areas. The [brand page](https://www.aestura.com/m/product/view.do?prdSeq=1027) mentions use during makeup touch-ups. Neither establishes dose, spray distance, exact frequency, eye-area use, mist layering superiority, or review cohort. |
+| [COSRX The Retinol 0.5 Oil, Korea](https://www.cosrx.co.kr/m/product_detail.html?brand_uid=1177597) | One usable base declaration, 10 of 10 names in order after normalizing printed concentration annotation | The public listing identifies retinol at a declared concentration; the acquired ingredient list cannot establish that concentration. Search provided the indexed label fields, not the full visual directions. No regimen or tolerability inference and no equivalence to plain oils. |
+
+Ran the existing compareDeclaredFormulas tool for these two observations from the private v3.1 sample set. Both return single_ordered_match_binding_unverified; neither match shows real-world efficacy, safety, equivalence, exact formula beyond printed names or user satisfaction. No private samples or inputs reproduced here; unchanged code and weighting. Not an A/B or independent ranking result.
+
+**Stop condition:** these public pages cannot supply independent preference labels or bind existing review cohorts to market, sale option and recipe version. Do not tune scores or invent new rules from these findings. Resume ranking verification for a category when dated variant evidence and an independent blinded comparator with a validated same-scope reference are available; do not record public-label exercises as final category validation. Final confirmation remains 0/26.
