@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CATEGORY_EVALUATION_V1 } from './category-evaluation-shadow.mjs';
+import { auditBlindReviewReadiness } from './category-blind-review-readiness.mjs';
 import { assessTrial, RULES, verifyBatch } from './category-validation-v2.mjs';
 
 const map = `eye_care eye_care 001:001:006
@@ -97,6 +98,8 @@ export function auditObservedIntake(raw, legacy) {
   const multiplicity=new Map();for(const o of observations)multiplicity.set(o.id,(multiplicity.get(o.id)??0)+1);
   const samples=observations.map(o=>({category:o.key,identity:{provider:'private_observation',id:createHash('sha256').update('private-identity:'+o.id).digest('hex'),market:'ZZ',formulation:'unverified'},facts:{}}));
   const signedGate=verifyBatch({schemaVersion:'category-validation-v2',samples});
+  // Placeholder groups never become comparison material: market, labels and review cohorts are all unverified.
+  const blindReadiness=auditBlindReviewReadiness(samples.map(sample=>({sample,family:sample.identity.id})));
   for (const [i,o] of observations.entries()) {
     const spec=RULES[o.key];
     const evidenceAxes=o.key==='wash_off_mask'?[...spec.axes,'eye_sting']:spec.axes;
@@ -134,7 +137,7 @@ export function auditObservedIntake(raw, legacy) {
   const newObs=observations.filter(o=>o.source==='new');
   return {newProducts:seenNew.size,legacyProducts:seenOld.size,uniqueProducts:unique(observations),categoryMemberships:observations.length,crossListedProducts:[...multiplicity.values()].filter(n=>n>1).length,newTopicEntries:topicCount,newIngredientEntries:ingredientCount,
     newMissingBase:newObs.filter(o=>!o.baseListed).length,newLowReviewCount:newObs.filter(o=>bin(o.reviewCount)==='review_count_below_100').length,newDiscontinued:newObs.filter(o=>o.availability==='discontinued').length,newMissingOffer:newObs.filter(o=>o.availability==='missing').length,newUntrustedStockValues:newObs.filter(o=>o.stockUntrusted).length,
-    scenarioCount:observations.length*profiles.length,categoryCount:Object.keys(source).length,signedGate,byCategory:source,finalized:0,productionEligible:0};
+    scenarioCount:observations.length*profiles.length,categoryCount:Object.keys(source).length,signedGate,blindReadiness,byCategory:source,finalized:0,productionEligible:0};
 }
 
 // Collector completion measures receipt, not evidence sufficiency or result quality.
