@@ -19,3 +19,19 @@ export function compareVerifiedLabelUse(verified, request) {
   if(!verified.supportedUses.includes(request.purpose))return result('held','purpose_not_on_verified_instructions');
   return result('label_use_matches','no_skin_fit_or_rank_inference');
 }
+
+// A combined label instruction is an order of steps, not permission to pick
+// either step as a standalone use. Absence of an instruction is not a ban.
+const padOps=new Set(['wipe','lay_on','lay_on_then_wipe','wipe_then_lay_on']);
+export function comparePadInstructions(label, request) {
+  const result=(status,reason)=>({status,reason,score:null,canRecommend:false});
+  if(!label?.reviewedForExactUse||!official(label.source)||!list(label.supportedProtocols,padOps)) return result('held','pad_label_use_not_verified');
+  if(!padOps.has(request?.protocol))return result('held','pad_protocol_not_mapped');
+  if(!label.supportedProtocols.includes(request.protocol)){
+    if(['wipe','lay_on'].includes(request.protocol)&&label.supportedProtocols.some(x=>x.endsWith('_then_wipe')||x.endsWith('_then_lay_on')))return result('held','combined_steps_do_not_validate_standalone_use');
+    return result('held','pad_protocol_not_confirmed_by_label');
+  }
+  if(request.intent==='exfoliation'&&request.skinCurrentlyDamaged===true)return result('outside_labeled_use','exfoliation_on_damaged_skin');
+  if(request.intent==='exfoliation'&&label.exfoliationExplicit!==true)return result('held','wipe_protocol_is_not_exfoliation_evidence');
+  return result('label_use_matches','no_skin_fit_or_rank_inference');
+}

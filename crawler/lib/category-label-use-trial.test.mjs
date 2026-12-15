@@ -25,3 +25,19 @@ test('body-only and indirect face sprays cannot be passed as direct facial appli
  assert.equal(check(use(['face'],['sun_reapplication']),q).reason,'spray_method_not_verified');
  assert.equal(check(use(['face'],['sun_reapplication'],'indirect_face'),{...q,directSpray:false}).canRecommend,false);
 });
+
+test('one ordered pad protocol cannot promote independent lay-on and wipe routes',async()=>{
+ const {comparePadInstructions:pad}=await import('./category-label-use-trial.mjs');
+ const label={source,reviewedForExactUse:true,supportedProtocols:['lay_on_then_wipe']};
+ assert.equal(pad(label,{protocol:'lay_on_then_wipe',intent:'hydration'}).status,'label_use_matches');
+ assert.equal(pad(label,{protocol:'lay_on'}).reason,'combined_steps_do_not_validate_standalone_use');
+ assert.equal(pad(label,{protocol:'wipe'}).status,'held');
+ assert.equal(pad(label,{protocol:'wipe_then_lay_on'}).status,'held');
+});
+test('even explicit wiping is no evidence of intended exfoliation or a score',async()=>{
+ const {comparePadInstructions:pad}=await import('./category-label-use-trial.mjs');
+ const label={source,reviewedForExactUse:true,supportedProtocols:['wipe']};
+ assert.equal(pad(label,{protocol:'wipe',intent:'exfoliation'}).reason,'wipe_protocol_is_not_exfoliation_evidence');
+ assert.equal(pad({...label,exfoliationExplicit:true},{protocol:'wipe',intent:'exfoliation',skinCurrentlyDamaged:true}).status,'outside_labeled_use');
+ assert.equal(pad({...label,exfoliationExplicit:true},{protocol:'wipe',intent:'exfoliation'}).canRecommend,false);
+});
