@@ -4,6 +4,7 @@ const market = value => typeof value === 'string' && /^[A-Z]{2}$/.test(value)
 const areas = new Set(['face', 'body', 'hair', 'eye_area', 'lip'])
 const purpose = new Set(['ordinary_cleanse', 'ordinary_makeup', 'waterproof_makeup'])
 const plans = new Set([
+  'dry_face_massage_lukewarm_emulsify_rinse',
   'no_added_water_massage_wipe_rinse',
   'no_added_water_massage_rinse',
   'wet_lather_rinse',
@@ -38,7 +39,7 @@ export function compareRinseUse(label, request) {
     return result('outside_labeled_protocol', 'label_requires_final_rinse')
   }
   if (request.plan === 'wet_lather_rinse' &&
-    scoped.every(r => r.plan.startsWith('no_added_water_') && r.noAddedWaterExplicit === true)) {
+    scoped.every(r => (r.plan.startsWith('no_added_water_') || r.plan === 'dry_face_massage_lukewarm_emulsify_rinse') && r.noAddedWaterExplicit === true)) {
     return result('outside_labeled_protocol', 'label_starts_without_added_water')
   }
   return result('held', 'different_sequence_not_verified')
