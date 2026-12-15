@@ -23,3 +23,19 @@ export function compareRemoverUse(label, request){
    return out('held','exact_makeup_and_wear_not_confirmed');
  return out('label_use_matches','no_removal_ranking_or_safety_inference');
 }
+
+// Distinguish what the manufacturer calls the product from a verified
+// product-by-request claim. This audit never binds an observed sale option.
+export function auditRemoverLabelDisclosure(label, requestedMarket){
+ const out=(status,fields={})=>({status,...fields,score:null,productionEligible:false});
+ if(!market(requestedMarket)||!market(label?.market)||label.market!==requestedMarket||
+    !['manufacturer','label','regulatory'].includes(label.source?.type)||
+    !/^[0-9a-f]{64}$/.test(label.source.digest??''))
+   return out('domestic_source_unverified');
+ if(!Array.isArray(label.labeledAreas)||label.labeledAreas.length===0||
+    !label.labeledAreas.every(a=>domains.has(a))||new Set(label.labeledAreas).size!==label.labeledAreas.length)
+   return out('label_areas_unverified');
+ return out('declared_label_only',{declaredAreas:[...label.labeledAreas],
+  readingForEyeOrMouthIngress:label.avoidIngressExplicit===true?'explicit_avoidance':'unverified',
+  sameSaleVersionVerified:false,specificWearVerified:false});
+}
