@@ -1,0 +1,26 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {compareOvernightApplication} from './category-overnight-application.mjs'
+
+const label=(format,plans,market='KR')=>({format,plans,market,exactPublicLabelVersion:true,
+  source:{type:'manufacturer',digest:'e'.repeat(64),checkedOn:'2026-12-15'}})
+const req=(plan,market='KR')=>({plan,market})
+test('evening absorption does not mean a removable film or explicit morning wash instruction',()=>{
+  const cream=label('cream',['evening_absorb'])
+  assert.equal(compareOvernightApplication(cream,req('evening_absorb')).status,'label_use_matches')
+  assert.equal(compareOvernightApplication(cream,req('overnight_morning_wash')).status,'held')
+  assert.equal(compareOvernightApplication(cream,req('overnight_peel')).status,'outside_labeled_protocol')
+})
+test('a timed preformed sheet does not verify overnight and is not a peel-off film',()=>{
+  const sheet=label('preformed_sheet',['timed_remove_sheet'])
+  assert.equal(compareOvernightApplication(sheet,req('overnight_remove_sheet')).status,'held')
+  assert.equal(compareOvernightApplication(sheet,req('overnight_peel')).status,'outside_labeled_protocol')
+  assert.equal(compareOvernightApplication(sheet,req('timed_remove_sheet')).score,null)
+})
+test('local verified wrapping label can permit two removal methods without cross-market borrowing',()=>{
+  const film=label('formed_film',['overnight_peel','overnight_rinse'],'US')
+  assert.equal(compareOvernightApplication(film,req('overnight_peel')).status,'held')
+  assert.equal(compareOvernightApplication(film,req('overnight_peel','US')).status,'label_use_matches')
+  assert.equal(compareOvernightApplication(film,req('overnight_rinse','US')).productionEligible,false)
+  assert.equal(compareOvernightApplication({...film,plans:['overnight_remove_sheet']},req('overnight_rinse','US')).status,'held')
+})
