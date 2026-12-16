@@ -5,6 +5,8 @@ export function compareOfficialProducts(request, products){
    const r=status=>({key:p?.key??null,status,reviewStatus:'not_applicable_to_official_only_lane'})
    if(request?.market!=='KR'||p?.market!=='KR'||p.sourceReviewed!==true||
      typeof p.key!=='string'||!/^https:\/\//.test(p.url??''))return r('label_unverified')
+   if((p.exclusions??[]).some(e=>e.role===request.role&&e.area===request.area&&e.purpose===request.purpose))
+     return r('outside_official_use')
    const examples=(p.uses??[]).filter(e=>e.role===request.role&&e.area===request.area)
    if(!examples.length)return r('use_unverified')
    if(examples.some(e=>e.method===request.method&&e.purpose===request.purpose))return r('matches_official_use')
