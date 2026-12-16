@@ -1,0 +1,10 @@
+# Post-role preference adjustment, offline
+
+Source fixtures: [AESTURA emulsion/lotion](https://image.aestura.com/resources/pdtview/web/atobarrier_365_lotion.html), [AESTURA cream](https://www.aestura.com/web/product/view.do?prdSeq=1021), [INNISFREE green tea panthenol gel cream](https://www.innisfree.com/kr/ko/dp/product/104688). These all serve a moisturizer role; the test preselects that role, not individual tolerability. Gel cream normalized to gel for this explicit labeled fixture, and its separately stated soft-matte finish normalized to soft_matte. No review count, self-report efficacy number, exact clinical outcome, or ingredient claim used for the official fixtures.
+
+Predetermined actual product pair comparisons (2 distinct pairs, 3 preference scenarios):
+- Explicit lotion preference: AESTURA lotion +10; AESTURA cream +5 (neighbor), only texture component.
+- Explicit gel preference: INNISFREE +10; AESTURA cream −6 (opposite), only texture component.
+- Explicit soft-matte finish: INNISFREE +8; AESTURA cream no verified equivalent finish, so no finish points. This is support for a stated preference, not a claim that the competitor cannot feel matte.
+
+Adapter calls the unchanged recommendation scorer but discards every component except verified texture and explicit verified finish, and only after role membership. Duplicate proof cannot earn both. Only an already linked acquired cohort can call the unchanged review scorer; separate official product records do not get attached to private reviews. Verified cohort simulation gives freshness +3.9 for explicit gel preference and 0 for neutral, respecting the existing top-three rule. Irritation example hits the existing −10 cap; the unchanged module caps both signs. These review figures are synthetic and not evidence on the actual products. Eight checks total passed (3 real-label preference scenarios, 5 guard/synthetic). No new source evidence links actual review cohort to exact version. No score calibration, no 704 rerun, no deployment, no changes to existing scorer or sunscreen selection.
